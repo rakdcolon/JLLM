@@ -18,7 +18,7 @@ class FeedForwardNetwork {
     private double[][] lastInput;
     private double[][] lastHiddenPre;  // [seqLen x hiddenDim] pre-activation (before ReLU)
 
-    public FeedForwardNetwork(int inputDim, int hiddenDim) {
+    public FeedForwardNetwork(int inputDim, int hiddenDim, Random rand) {
         this.inputDim = inputDim;
         this.hiddenDim = hiddenDim;
         W1 = new double[inputDim][hiddenDim];
@@ -29,7 +29,6 @@ class FeedForwardNetwork {
         gradb1 = new double[hiddenDim];
         gradW2 = new double[hiddenDim][inputDim];
         gradb2 = new double[inputDim];
-        Random rand = new Random(2);
         // Initialize weights (small random) and biases (zeros)
         for (int i = 0; i < inputDim; i++) {
             for (int j = 0; j < hiddenDim; j++) {

@@ -64,12 +64,12 @@ class BPETokenizer {
             if (pairFreq.isEmpty()) {
                 break; // no pairs to merge (e.g., very short text)
             }
-            // Find the most frequent pair
+            // Break frequency ties by token IDs, independent of HashMap iteration order.
             long bestPairKey = 0;
             int bestCount = -1;
             for (Map.Entry<Long, Integer> entry : pairFreq.entrySet()) {
                 int count = entry.getValue();
-                if (count > bestCount) {
+                if (count > bestCount || (count == bestCount && entry.getKey() < bestPairKey)) {
                     bestCount = count;
                     bestPairKey = entry.getKey();
                 }

@@ -45,7 +45,7 @@ public class Main {
             corpus = getDefaultCorpus();
         }
         
-        corpus = corpus.toLowerCase();  // normalize case
+        corpus = corpus.toLowerCase(Locale.ROOT);  // normalize case
         // Train BPE tokenizer on the corpus
         int vocabSize = 280;  // target vocabulary size (includes base 256 bytes) - small number of merges for effective tokenization
         BPETokenizer tokenizer = new BPETokenizer(vocabSize);
