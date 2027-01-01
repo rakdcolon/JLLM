@@ -59,9 +59,8 @@ java -cp build/classes SmallEvaluationTest
 
 ## Training demo
 
-`Main` trains for 100 epochs and prints training loss. Use small inputs because
-the demo keeps the corpus in memory and attention memory grows quadratically
-with sequence length.
+`Main` trains for 100 epochs and prints the mean loss across all training
+windows. Use `--context` to set the maximum number of input tokens per window.
 
 ### Run with the default corpus
 ```bash
@@ -76,6 +75,27 @@ java -cp build/classes Main sample_text.txt
 # Using an absolute path
 java -cp build/classes Main /path/to/your/document.txt
 ```
+
+### Training windows
+
+`--context` sets the maximum number of input tokens per training step. It accepts
+a positive integer and defaults to 128. You can use it with either the built-in
+corpus or a file.
+
+```bash
+javac -encoding UTF-8 -d build/classes src/*.java tests/TrainingWindowsTest.java
+java -cp build/classes Main --context 64 sample_text.txt
+java -Xmx32m -cp build/classes TrainingWindowsTest
+```
+
+Each window starts at position zero and updates the model once. Its last target
+becomes the next window's first input. Each epoch covers every adjacent pair
+once and reports the mean loss across all pairs, including the partial window.
+For example, the test uses 10,000 tokens and a context of 128, giving 78 full
+windows and a final 15 pairs.
+
+Attention memory grows quadratically with the window length. Tokenization still
+holds the corpus and token IDs in memory, so larger files still need more heap.
 
 ## Text File Requirements
 

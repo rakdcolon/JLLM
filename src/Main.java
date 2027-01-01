@@ -3,12 +3,33 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
+    private static final int DEFAULT_CONTEXT = 128;
+
     public static void main(String[] args) {
+        int context = DEFAULT_CONTEXT;
+        String filePath = null;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--context")) {
+                i++;
+                try {
+                    context = i < args.length ? Integer.parseInt(args[i]) : 0;
+                } catch (NumberFormatException e) {
+                    context = 0;
+                }
+                if (context < 1) {
+                    System.err.println("--context requires a positive integer.");
+                    System.exit(1);
+                }
+            } else if (filePath == null && !args[i].startsWith("--")) {
+                filePath = args[i];
+            } else {
+                System.err.println("Usage: java Main [--context <tokens>] [<path-to-text-file>]");
+                System.exit(1);
+            }
+        }
+
         String corpus;
-        
-        // Check if a file path is provided as command line argument
-        if (args.length > 0) {
-            String filePath = args[0];
+        if (filePath != null) {
             try {
                 System.out.println("Reading corpus from file: " + filePath);
                 corpus = Files.readString(Paths.get(filePath));
@@ -20,7 +41,6 @@ public class Main {
                 corpus = getDefaultCorpus();
             }
         } else {
-            System.out.println("No file specified. Usage: java Main <path-to-text-file>");
             System.out.println("Using default corpus for demonstration.");
             corpus = getDefaultCorpus();
         }
@@ -42,47 +62,53 @@ public class Main {
         
         System.out.println("Successfully tokenized corpus into " + N + " tokens");
         
-        // Prepare training data: input tokens and target tokens
-        int[] inputTokens = new int[N - 1];
-        int[] targetTokens = new int[N - 1];
-        for (int i = 0; i < N - 1; i++) {
-            inputTokens[i] = tokenList.get(i);
-            targetTokens[i] = tokenList.get(i + 1);
-        }
-
         // Initialize Transformer model
         int embedDim = 32;
         int numHeads = 4;
         int numLayers = 2;
         int hiddenDim = 128;
-        int maxSeqLen = N;
+        int maxSeqLen = Math.min(context, N - 1);
+        System.out.println("Training with up to " + maxSeqLen + " input tokens per window.");
         TransformerModel model = new TransformerModel(vocabSize, embedDim, numHeads, numLayers, hiddenDim, maxSeqLen);
 
         // Training loop
         double learningRate = 0.001;  // reduced learning rate for stability
         int epochs = 100;
         for (int epoch = 1; epoch <= epochs; epoch++) {
-            // Forward pass
-            double[][] logits = model.forward(inputTokens);
-            // Compute loss (cross-entropy) and gradient w.rt logits
-            double loss = 0.0;
-            double[][] gradLogits = new double[logits.length][logits[0].length];
-            for (int t = 0; t < logits.length; t++) {
-                int target = targetTokens[t];
-                loss += NextTokenLoss.crossEntropy(logits[t], target, gradLogits[t]);
-            }
-            loss /= logits.length;  // average loss per token
-
-            // Backward pass
-            model.backward(gradLogits);
-            // Update model parameters
-            model.updateWeights(learningRate);
-
-            // Print training loss periodically
+            double loss = trainEpoch(model, tokenList, maxSeqLen, learningRate);
             if (epoch == 1 || epoch % 10 == 0 || epoch == epochs) {
                 System.out.println("Epoch " + epoch + " - Loss: " + loss);
             }
         }
+    }
+
+    /** Train on each adjacent pair once and report mean loss per pair. */
+    static double trainEpoch(TransformerModel model, List<Integer> tokens, int context, double learningRate) {
+        int pairCount = tokens.size() - 1;
+        if (pairCount < 1 || context < 1) {
+            throw new IllegalArgumentException("Training requires at least two tokens and a positive context.");
+        }
+
+        double loss = 0.0;
+        for (int start = 0; start < pairCount; ) {
+            int length = Math.min(context, pairCount - start);
+            int[] inputTokens = new int[length];
+            for (int t = 0; t < length; t++) {
+                inputTokens[t] = tokens.get(start + t);
+            }
+
+            double[][] logits = model.forward(inputTokens);
+            double[][] gradLogits = new double[length][logits[0].length];
+            for (int t = 0; t < length; t++) {
+                // The last target is also the next window's first input, if any.
+                int target = tokens.get(start + t + 1);
+                loss += NextTokenLoss.crossEntropy(logits[t], target, gradLogits[t]);
+            }
+            model.backward(gradLogits);
+            model.updateWeights(learningRate);
+            start += length;
+        }
+        return loss / pairCount;
     }
     
     /**
