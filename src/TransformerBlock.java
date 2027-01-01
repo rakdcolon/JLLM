@@ -1,3 +1,5 @@
+import java.util.Random;
+
 /** A Transformer block: self-attention followed by feed-forward, each with residual add & norm. */
 class TransformerBlock {
     private int embedDim;
@@ -10,11 +12,11 @@ class TransformerBlock {
     private double[][] lastRes1;
     private double[][] lastNorm1;
 
-    public TransformerBlock(int embedDim, int numHeads, int hiddenDim) {
+    public TransformerBlock(int embedDim, int numHeads, int hiddenDim, Random rand) {
         this.embedDim = embedDim;
         // Initialize sub-layers
-        selfAttention = new MultiHeadAttention(embedDim, numHeads);
-        feedForward = new FeedForwardNetwork(embedDim, hiddenDim);
+        selfAttention = new MultiHeadAttention(embedDim, numHeads, rand);
+        feedForward = new FeedForwardNetwork(embedDim, hiddenDim, rand);
         norm1 = new LayerNorm(embedDim);
         norm2 = new LayerNorm(embedDim);
     }

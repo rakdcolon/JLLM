@@ -11,20 +11,7 @@ public class Main {
             String filePath = args[0];
             try {
                 System.out.println("Reading corpus from file: " + filePath);
-                File file = new File(filePath);
-                long fileSize = file.length();
-                
-                // Check file size and choose appropriate strategy
-                if (fileSize > 50 * 1024 * 1024) { // > 50MB
-                    System.out.println("Large file detected (" + fileSize / 1024 / 1024 + "MB). Using chunk-based processing.");
-                    corpus = readLargeFileInChunks(filePath);
-                } else if (fileSize > 10 * 1024 * 1024) { // > 10MB
-                    System.out.println("Medium file detected (" + fileSize / 1024 / 1024 + "MB). Using streaming approach.");
-                    corpus = readFileWithStreaming(filePath);
-                } else {
-                    System.out.println("Small file detected. Loading entirely into memory.");
-                    corpus = Files.readString(Paths.get(filePath));
-                }
+                corpus = Files.readString(Paths.get(filePath));
                 System.out.println("Successfully processed " + corpus.length() + " characters from file.");
             } catch (IOException e) {
                 System.err.println("Error reading file: " + filePath);
@@ -38,7 +25,7 @@ public class Main {
             corpus = getDefaultCorpus();
         }
         
-        corpus = corpus.toLowerCase();  // normalize case
+        corpus = corpus.toLowerCase(Locale.ROOT);  // normalize case
         // Train BPE tokenizer on the corpus
         int vocabSize = 280;  // target vocabulary size (includes base 256 bytes) - small number of merges for effective tokenization
         BPETokenizer tokenizer = new BPETokenizer(vocabSize);
@@ -81,31 +68,8 @@ public class Main {
             double loss = 0.0;
             double[][] gradLogits = new double[logits.length][logits[0].length];
             for (int t = 0; t < logits.length; t++) {
-                // Softmax for token t
-                double maxLogit = Double.NEGATIVE_INFINITY;
-                for (int v = 0; v < logits[t].length; v++) {
-                    if (logits[t][v] > maxLogit) maxLogit = logits[t][v];
-                }
-                double sumExp = 0.0;
-                for (int v = 0; v < logits[t].length; v++) {
-                    double expVal = Math.exp(logits[t][v] - maxLogit);
-                    sumExp += expVal;
-                }
-                // Add small epsilon to prevent log(0)
-                sumExp = Math.max(sumExp, 1e-15);
-                
                 int target = targetTokens[t];
-                // Cross-entropy loss for this position
-                double logProbTarget = (logits[t][target] - maxLogit) - Math.log(sumExp);
-                loss += -logProbTarget;
-                // Gradients for logits (softmax derivative)
-                for (int v = 0; v < logits[t].length; v++) {
-                    double p = Math.exp(logits[t][v] - maxLogit) / sumExp;
-                    gradLogits[t][v] = p;
-                    if (v == target) {
-                        gradLogits[t][v] -= 1.0;
-                    }
-                }
+                loss += NextTokenLoss.crossEntropy(logits[t], target, gradLogits[t]);
             }
             loss /= logits.length;  // average loss per token
 

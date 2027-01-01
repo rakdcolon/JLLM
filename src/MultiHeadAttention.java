@@ -24,7 +24,7 @@ class MultiHeadAttention {
     private double[][][] lastSoftmax;      // [numHeads x seqLen x seqLen] (attention weights after softmax)
     private double[][] lastCombined;       // [seqLen x (numHeads*headDim)] concatenated head outputs (before Wo)
 
-    public MultiHeadAttention(int embedDim, int numHeads) {
+    public MultiHeadAttention(int embedDim, int numHeads, Random rand) {
         this.embedDim = embedDim;
         this.numHeads = numHeads;
         if (embedDim % numHeads != 0) {
@@ -40,7 +40,6 @@ class MultiHeadAttention {
         gradWk = new double[numHeads][embedDim][headDim];
         gradWv = new double[numHeads][embedDim][headDim];
         gradWo = new double[numHeads * headDim][embedDim];
-        Random rand = new Random(1);
         for (int h = 0; h < numHeads; h++) {
             for (int i = 0; i < embedDim; i++) {
                 for (int j = 0; j < headDim; j++) {

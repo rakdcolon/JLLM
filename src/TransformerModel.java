@@ -19,23 +19,28 @@ class TransformerModel {
     private double[][] lastHidden;
 
     public TransformerModel(int vocabSize, int embedDim, int numHeads, int numLayers, int hiddenDim, int maxSeqLen) {
+        this(vocabSize, embedDim, numHeads, numLayers, hiddenDim, maxSeqLen, 42L);
+    }
+
+    public TransformerModel(int vocabSize, int embedDim, int numHeads, int numLayers, int hiddenDim,
+                            int maxSeqLen, long seed) {
         this.vocabSize = vocabSize;
         this.embedDim = embedDim;
         this.numHeads = numHeads;
         this.numLayers = numLayers;
         this.hiddenDim = hiddenDim;
         // Initialize embedding and blocks
-        embedding = new EmbeddingLayer(vocabSize, embedDim, maxSeqLen);
+        Random rand = new Random(seed);
+        embedding = new EmbeddingLayer(vocabSize, embedDim, maxSeqLen, rand);
         blocks = new TransformerBlock[numLayers];
         for (int i = 0; i < numLayers; i++) {
-            blocks[i] = new TransformerBlock(embedDim, numHeads, hiddenDim);
+            blocks[i] = new TransformerBlock(embedDim, numHeads, hiddenDim, rand);
         }
         // Initialize output projection weights
         Wout = new double[embedDim][vocabSize];
         bout = new double[vocabSize];
         gradWout = new double[embedDim][vocabSize];
         gradBout = new double[vocabSize];
-        Random rand = new Random(3);
         for (int i = 0; i < embedDim; i++) {
             for (int j = 0; j < vocabSize; j++) {
                 Wout[i][j] = rand.nextDouble() * 0.2 - 0.1;
@@ -44,6 +49,32 @@ class TransformerModel {
         for (int j = 0; j < vocabSize; j++) {
             bout[j] = 0.0;
         }
+    }
+
+    /** Count the trainable scalars, excluding gradients and forward-pass caches. */
+    public long parameterCount() {
+        long count = size(embedding.tokenEmbedding) + size(embedding.positionalEmbedding)
+                   + size(Wout) + bout.length;
+        for (TransformerBlock block : blocks) {
+            MultiHeadAttention attention = block.selfAttention;
+            for (int h = 0; h < attention.Wq.length; h++) {
+                count += size(attention.Wq[h]) + size(attention.Wk[h]) + size(attention.Wv[h]);
+            }
+            count += size(attention.Wo);
+            FeedForwardNetwork ff = block.feedForward;
+            count += size(ff.W1) + ff.b1.length + size(ff.W2) + ff.b2.length;
+            count += block.norm1.gamma.length + block.norm1.beta.length
+                   + block.norm2.gamma.length + block.norm2.beta.length;
+        }
+        return count;
+    }
+
+    private static long size(double[][] matrix) {
+        long count = 0;
+        for (double[] row : matrix) {
+            count += row.length;
+        }
+        return count;
     }
 
     /** Forward pass: computes logits (unnormalized log-probabilities) for each position in the input sequence. */

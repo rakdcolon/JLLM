@@ -16,7 +16,7 @@ class EmbeddingLayer {
     /** Last input token indices (stored for backward pass) */
     private int[] lastInputTokens;
 
-    public EmbeddingLayer(int vocabSize, int embedDim, int maxSeqLen) {
+    public EmbeddingLayer(int vocabSize, int embedDim, int maxSeqLen, Random rand) {
         this.vocabSize = vocabSize;
         this.embedDim = embedDim;
         this.maxSeqLen = maxSeqLen;
@@ -25,7 +25,6 @@ class EmbeddingLayer {
         positionalEmbedding = new double[maxSeqLen][embedDim];
         gradTokenEmbedding = new double[vocabSize][embedDim];
         gradPositionalEmbedding = new double[maxSeqLen][embedDim];
-        Random rand = new Random(0); // fixed seed for reproducibility
         for (int i = 0; i < vocabSize; i++) {
             for (int j = 0; j < embedDim; j++) {
                 tokenEmbedding[i][j] = rand.nextDouble() * 0.2 - 0.1;
